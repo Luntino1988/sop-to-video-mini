@@ -1,0 +1,27 @@
+# SOP-to-Video Mini v1
+
+A Next.js tool for turning an English operational checklist into a phone-friendly staff training MP4. Paste or upload the procedure, add original equipment photos, enter a learning objective, review the three narration fields for each step, and approve the script. The video player provides an MP4 download and one factual correction round. To correct an error, describe it, edit the affected scene, and approve again.
+
+## Run locally or on a Node host
+
+Requires Node.js 22 or newer, FFmpeg, FFprobe and the DejaVu Sans font. The FFmpeg build needs libx264, AAC, drawtext and libass subtitles. The offline test voice also needs the FFmpeg flite filter. On Debian, the `ffmpeg` and `fonts-dejavu-core` packages provide these dependencies.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000. For production, use `npm run build` followed by `npm start`. Keep the render request open and allow several minutes at the reverse proxy. Run on a single Node instance with a writable temporary directory. Rendering temporarily writes source assets and intermediates to disk, then deletes them. Correction availability is stored in the same host’s temporary directory. The in-progress form and finished download live in the current browser tab.
+
+## Configuration
+
+Copy `.env.example` to `.env.local` to configure an existing provider.
+
+- `ELEVENLABS_API_KEY` enables ElevenLabs English speech and subtitle timing. The test path uses the offline flite voice and marks the video. The optional `ELEVENLABS_VOICE_ID` overrides the default voice.
+- `SOP_LLM_ENDPOINT` and `SOP_LLM_MODEL` enable automatic drafting from an existing OpenAI-compatible chat completions service. Set the endpoint to its full chat completions URL. `SOP_LLM_API_KEY` is optional if that service accepts unauthenticated requests. With no configured model, the app pulls steps from the SOP into a worksheet and asks the owner to supply missing narration.
+
+The server sends the SOP, learning objective and equipment photo filenames to the configured script model. It sends approved narration to ElevenLabs when that service is configured.
+
+SOP uploads accept TXT, Markdown, DOCX and PDFs with extractable text. Photos accept JPG, PNG and WebP. Owners assign photos to scenes during script review. Scenes without a matching photo use simple step diagrams. Exports use a 720×960 frame, H.264 video, AAC audio and burned-in captions derived from the same text used for speech.
+
+This video does not replace mandatory WSQ training, accredited certification, required supervision, or practical competency assessment.
