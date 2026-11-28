@@ -20,6 +20,10 @@ Copy `.env.example` to `.env.local` to configure an existing provider.
 - `ELEVENLABS_API_KEY` enables ElevenLabs English speech and subtitle timing. The test path uses the offline flite voice and marks the video. The optional `ELEVENLABS_VOICE_ID` overrides the default voice.
 - `SOP_LLM_ENDPOINT` and `SOP_LLM_MODEL` enable automatic drafting from an existing OpenAI-compatible chat completions service. Set the endpoint to its full chat completions URL. `SOP_LLM_API_KEY` is optional if that service accepts unauthenticated requests. With no configured model, the app pulls steps from the SOP into a worksheet and asks the owner to supply missing narration.
 
+For Gemini, set `SOP_LLM_ENDPOINT=https://generativelanguage.googleapis.com/v1beta/models`,
+`SOP_LLM_MODEL=gemini-3.8-flash`, and store the API key in `SOP_LLM_API_KEY`.
+The app calls Gemini's native `generateContent` API. Use a Google AI Studio project with billing disabled for free-tier-only usage. If your Node 24 environment routes outbound requests through an HTTPS proxy, launch with `NODE_USE_ENV_PROXY=1 npm run dev` or `NODE_USE_ENV_PROXY=1 npm start`.
+
 The server sends the SOP, learning objective and equipment photo filenames to the configured script model. It sends approved narration to ElevenLabs when that service is configured.
 
 SOP uploads accept TXT, Markdown, DOCX and PDFs with extractable text. Photos accept JPG, PNG and WebP. Owners assign photos to scenes during script review. Scenes without a matching photo use simple step diagrams. Exports use a 720×960 frame, H.264 video, AAC audio and burned-in captions derived from the same text used for speech.
