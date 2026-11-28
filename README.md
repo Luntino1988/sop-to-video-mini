@@ -24,6 +24,8 @@ For Gemini, set `SOP_LLM_ENDPOINT=https://generativelanguage.googleapis.com/v1be
 `SOP_LLM_MODEL=gemini-3.8-flash`, and store the API key in `SOP_LLM_API_KEY`.
 The app calls Gemini's native `generateContent` API. Use a Google AI Studio project with billing disabled for free-tier-only usage. If your Node 24 environment routes outbound requests through an HTTPS proxy, launch with `NODE_USE_ENV_PROXY=1 npm run dev` or `NODE_USE_ENV_PROXY=1 npm start`.
 
+Keep `ELEVENLABS_API_KEY` in the server environment or the Git-ignored `.env.local` file. Use a key with text-to-speech permission. On Node 24 behind an HTTPS proxy, the same `NODE_USE_ENV_PROXY=1` launch setting applies to ElevenLabs. With the app running, `GET /api/voice` reports the selected voiceover path. To test synthesis, approve a sample script, render it, and play the downloaded video's narration.
+
 The server sends the SOP, learning objective and equipment photo filenames to the configured script model. It sends approved narration to ElevenLabs when that service is configured.
 
 SOP uploads accept TXT, Markdown, DOCX and PDFs with extractable text. Photos accept JPG, PNG and WebP. Owners assign photos to scenes during script review. Scenes without a matching photo use simple step diagrams. Exports use a 720×960 frame, H.264 video, AAC audio and burned-in captions derived from the same text used for speech.
