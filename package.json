@@ -9,9 +9,11 @@
   },
   "dependencies": {
     "@elevenlabs/elevenlabs-js": "^2.0.0",
+    "@mediabunny/aac-encoder": "^1.66.5",
     "heic-to": "^1.6.7",
     "lucide-react": "^0.516.0",
     "mammoth": "^1.11.0",
+    "mediabunny": "^1.66.5",
     "next": "^16.0.0",
     "pdf-parse": "^2.4.5",
     "react": "^19.2.0",

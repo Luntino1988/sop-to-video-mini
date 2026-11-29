@@ -2,28 +2,24 @@ import {mkdtemp, mkdir, rm, writeFile, stat} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
-import {fields, narrationWords, minNarrationWords, maxNarrationWords} from "../../../lib/draft.js";
+import {approvedScriptError} from "../../../lib/render-script.js";
 import {renderVideo} from "../../../lib/video.js";
 
 export const runtime = "nodejs";
-export const maxDuration = 300;
+export const maxDuration = 60;
 
 export async function POST(request) {
+  if (process.env.VERCEL) {
+    return Response.json({error: "Assemble the MP4 in the browser on this host."}, {status: 404});
+  }
   let dir, lock;
   try {
     const form = await request.formData();
     const script = JSON.parse(form.get("script"));
     const previous = form.get("previous");
     const note = form.get("note");
-    if (form.get("approved") !== "yes" || typeof script?.title !== "string" || !Array.isArray(script?.scenes) ||
-      !script.scenes.length || script.scenes.length > 14 ||
-      !script.scenes.every(scene => scene && ["title", ...fields].every(field =>
-        typeof scene[field] === "string" && scene[field].trim() && scene[field].length <= 3000) &&
-        typeof scene.photo === "string")) {
-      return Response.json({error: "Approve a complete script before rendering."}, {status: 400});
-    }
-    const count = narrationWords(script.scenes);
-    if (count < minNarrationWords || count > maxNarrationWords) return Response.json({error: "Use 300–435 narration words for a 2–3 minute video."}, {status: 400});
+    const error = approvedScriptError(script, form.get("approved") === "yes");
+    if (error) return Response.json({error}, {status: 400});
     const state = join(tmpdir(), "sop-mini-corrections");
     await mkdir(state, {recursive: true, mode: 0o700});
     if (previous) {

@@ -4,14 +4,14 @@ A Next.js tool for turning an English operational checklist into a phone-friendl
 
 ## Run locally or on a Node host
 
-Requires Node.js 22 or newer, FFmpeg, FFprobe and the DejaVu Sans font. The FFmpeg build needs libx264, AAC, drawtext and libass subtitles. The offline test voice also needs the FFmpeg flite filter. On Debian, the `ffmpeg` and `fonts-dejavu-core` packages provide these dependencies.
+Requires Node.js 22 or newer. With ElevenLabs configured, a current browser that supports H.264 encoding assembles the captioned MP4 locally. On a local Node host, the offline test mode requires FFmpeg, FFprobe and DejaVu Sans, with libx264, AAC, drawtext, libass subtitles, and flite. On Debian, the `ffmpeg` and `fonts-dejavu-core` packages provide these dependencies.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. For production, use `npm run build` followed by `npm start`. Keep the render request open and allow several minutes at the reverse proxy. Run on a single Node instance with a writable temporary directory. Rendering temporarily writes source assets and intermediates to disk, then deletes them. Correction availability is stored in the same host’s temporary directory. The in-progress form and finished download live in the current browser tab.
+Open http://localhost:3000. For production, use `npm run build` followed by `npm start`. On Vercel, each narration request processes one scene and has an 18-second provider deadline. Equipment photos and MP4 assembly stay in the browser, so the export needs no FFmpeg binary or long serverless invocation. Keep the tab open while exporting. The local offline test uses temporary disk space and requires a single Node instance with a writable temporary directory. The in-progress form and finished download live in the current browser tab.
 
 ## Configuration
 
@@ -28,6 +28,6 @@ Keep `ELEVENLABS_API_KEY` in the server environment or the Git-ignored `.env.loc
 
 The server sends the SOP, learning objective and equipment photo filenames to the configured script model. It sends approved narration to ElevenLabs when that service is configured.
 
-SOP uploads accept TXT, Markdown, DOCX and PDFs with extractable text. Photos accept JPG, PNG, WebP, HEIC and HEIF. The browser converts HEIC and HEIF to JPEG before preview and submission. Up to eight photos can be added, with a 3 MB limit per file before and after conversion. Owners assign photos to scenes during script review. Scenes without a matching photo use simple step diagrams. Exports use a 720×960 frame, H.264 video, AAC audio and burned-in captions derived from the same text used for speech.
+SOP uploads accept TXT, Markdown, DOCX and PDFs with extractable text. Photos accept JPG, PNG, WebP, HEIC and HEIF. The browser converts HEIC and HEIF to JPEG before preview and submission. Up to eight photos can be added, with a 3 MB limit per file before and after conversion. Owners assign photos to scenes during script review. Scenes without a matching photo use simple step diagrams. Exports use portrait H.264 video, AAC audio and burned-in captions derived from the same text used for speech.
 
 This video does not replace mandatory WSQ training, accredited certification, required supervision, or practical competency assessment.

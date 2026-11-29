@@ -46,6 +46,7 @@ export default function Page() {
   const [error, setError] = useState("");
   const [video, setVideo] = useState("");
   const [token, setToken] = useState("");
+  const [renderProgress, setRenderProgress] = useState("");
   const [correction, setCorrection] = useState(false);
   const [used, setUsed] = useState(false);
   const [note, setNote] = useState("");
@@ -165,23 +166,38 @@ export default function Page() {
     setError("");
     setBusy("render");
     try {
-      const body = new FormData();
-      body.append("approved", "yes");
-      body.append("script", JSON.stringify({...script, scenes: script.scenes.map(scene => ({
+      setRenderProgress("Preparing the video…");
+      const approvedScript = {...script, scenes: script.scenes.map(scene => ({
         ...scene, ...Object.fromEntries(fields.map(field => [field, scene[field].trim().replace(/\s+/g, " ")]))
-      }))}));
-      photos.forEach(photo => body.append("photos", photo));
-      if (correction) {
-        body.append("previous", token);
-        body.append("note", note);
+      }))};
+      const currentVoice = voice === "placeholder" || voice === "elevenlabs"
+        ? voice : (await (await fetch("/api/voice")).json()).mode;
+      let blob;
+      if (currentVoice === "placeholder") {
+        setRenderProgress("Rendering the local test video…");
+        const body = new FormData();
+        body.append("approved", "yes");
+        body.append("script", JSON.stringify(approvedScript));
+        photos.forEach(photo => body.append("photos", photo));
+        if (correction) {
+          body.append("previous", token);
+          body.append("note", note);
+        }
+        const response = await fetch("/api/render", {method: "POST", body});
+        if (!response.ok) {
+          const payload = await response.json().catch(() => ({}));
+          throw new Error(payload.error || "Could not render this video. Try again.");
+        }
+        blob = await response.blob();
+        setToken(response.headers.get("X-Video-Token"));
+      } else if (currentVoice === "elevenlabs") {
+        const {renderInBrowser} = await import("../lib/browser-video");
+        blob = await renderInBrowser(approvedScript, photos, setRenderProgress);
+      } else {
+        throw new Error("ElevenLabs voiceover is unavailable on this host.");
       }
-      const response = await fetch("/api/render", {method: "POST", body});
-      if (!response.ok) {
-        const payload = await response.json().catch(() => ({}));
-        throw new Error(payload.error || "Could not render this video. Try again.");
-      }
-      setVideo(URL.createObjectURL(await response.blob()));
-      setToken(response.headers.get("X-Video-Token"));
+      setVoice(currentVoice);
+      setVideo(URL.createObjectURL(blob));
       setUsed(correction);
       setCorrection(false);
       setStep(2);
@@ -262,7 +278,7 @@ export default function Page() {
           <section className="form-section">
             <h2><NotebookPen size={19}/> {script.title}</h2>
             <p>{count} narration words · about {Math.floor(estimate / 60)}:{String(estimate % 60).padStart(2, "0")} at 150 words per minute. Aim for 300–435 words.</p>
-            <p>{voice === "elevenlabs" ? "Voiceover: ElevenLabs English narration." : voice === "placeholder" ? "Voiceover: placeholder synthetic English voice for testing. ElevenLabs activates when configured." : "Checking voiceover configuration…"}</p>
+            <p>{voice === "elevenlabs" ? "Voiceover: ElevenLabs English narration." : voice === "placeholder" ? "Voiceover: placeholder synthetic English voice for testing. ElevenLabs activates when configured." : voice === "unavailable" ? "Voiceover is unavailable on this host." : "Checking voiceover configuration…"}</p>
             {correction && <label className="field">What factual error are you correcting?<textarea required maxLength={2000} value={note} onChange={event => setNote(event.target.value)} placeholder="Describe the factual error, then edit the affected scene below."/></label>}
           </section>
           <fieldset disabled={Boolean(busy)}>
@@ -280,7 +296,7 @@ export default function Page() {
             <label className="confirm"><input type="checkbox" required checked={approved} disabled={Boolean(busy)} onChange={event => setApproved(event.target.checked)}/> I checked the facts, reviewed the visuals, and approve this script for rendering.</label>
           </section>
           {error && <p className="error" role="alert">{error}</p>}
-          {busy === "render" && <p className="banner" role="status">Creating the voiceover, checking subtitle timing and assembling the MP4. Keep this page open.</p>}
+          {busy === "render" && <p className="banner" role="status">{renderProgress} Keep this page open.</p>}
           <div aria-live="polite">
             {blockers.length > 0 && <section className="banner">
               <strong>Before you can render</strong>
