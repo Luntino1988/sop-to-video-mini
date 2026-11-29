@@ -16,6 +16,14 @@ const steps = [
 const fieldLabels = {
   title: "Step title", action: "Show the step", reason: "Explain why it matters", mistake: "Show the common mistake"
 };
+const worksheetReasons = {
+  invalid_draft: "The model returned an incomplete draft.",
+  rate_limit: "The model provider is limiting requests.",
+  provider_access: "The model provider denied access.",
+  configuration: "The model provider rejected the configuration.",
+  timeout: "The model provider timed out.",
+  provider_unavailable: "The model provider is temporarily unavailable."
+};
 const fieldId = (index, field) => "scene-" + (index + 1) + "-" + field;
 
 const imageTypes = ["image/jpeg", "image/png", "image/webp"];
@@ -274,7 +282,7 @@ export default function Page() {
           </div>
         </form>}
         {step === 1 && <form className="card" onSubmit={render}>
-          {script.mode === "worksheet" && <div className="banner">Draft worksheet · Fill in why each step matters and the common mistake to avoid. Edit the narration to reach 300–435 words, then review and approve the script.</div>}
+          {script.mode === "worksheet" && <div className="banner">{worksheetReasons[script.reason] && <>{worksheetReasons[script.reason]} </>}Draft worksheet · Fill in why each step matters and the common mistake to avoid. Edit the narration to reach 300–435 words, then review and approve the script.</div>}
           <section className="form-section">
             <h2><NotebookPen size={19}/> {script.title}</h2>
             <p>{count} narration words · about {Math.floor(estimate / 60)}:{String(estimate % 60).padStart(2, "0")} at 150 words per minute. Aim for 300–435 words.</p>
