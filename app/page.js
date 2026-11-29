@@ -6,14 +6,17 @@ import {
   ClipboardList, Clapperboard, FileText, Film, ImagePlus, LoaderCircle,
   LockKeyhole, NotebookPen, Play, ShieldCheck, Upload, X
 } from "lucide-react";
-import {fields, words} from "../lib/draft";
+import {fields, narrationWords, minNarrationWords, maxNarrationWords} from "../lib/draft";
 
 const steps = [
   {title: "Add your SOP", description: "Procedure & photos", icon: ClipboardList},
   {title: "Review script", description: "Edit & approve", icon: NotebookPen},
   {title: "Get your video", description: "Preview & download", icon: Film}
 ];
-const fieldLabels = ["Show the step", "Explain why it matters", "Show the common mistake"];
+const fieldLabels = {
+  title: "Step title", action: "Show the step", reason: "Explain why it matters", mistake: "Show the common mistake"
+};
+const fieldId = (index, field) => "scene-" + (index + 1) + "-" + field;
 
 const imageTypes = ["image/jpeg", "image/png", "image/webp"];
 const heicTypes = ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence"];
@@ -52,8 +55,22 @@ export default function Page() {
   const photoInput = useRef(null);
   const sopInput = useRef(null);
   const draftBaseline = useRef("");
-  const count = script?.scenes.reduce((sum, scene) => sum + fields.reduce((total, key) => total + words(scene[key]), 0), 0) || 0;
-  const complete = script?.scenes.every(scene => ["title", ...fields].every(field => scene[field].trim()));
+  const scenes = script?.scenes ?? [];
+  const count = narrationWords(scenes);
+  const missing = scenes.flatMap((scene, index) =>
+    Object.keys(fieldLabels).filter(field => !scene[field].trim()).map(field => ({
+      id: fieldId(index, field), message: "Step " + (index + 1) + " · “" + fieldLabels[field] + "” is empty."
+    })));
+  const blockers = missing.map(field => field.message);
+  if (count < minNarrationWords || count > maxNarrationWords) {
+    const adjustment = count < minNarrationWords
+      ? "add " + (minNarrationWords - count) + " words"
+      : "remove " + (count - maxNarrationWords) + " words";
+    blockers.push("Narration is " + count + " words. Use 300–435 words (" + adjustment + ").");
+  }
+  if (!approved) blockers.push("Tick the approval checkbox.");
+  if (correction && !note.trim()) blockers.push("Describe the factual error you’re correcting.");
+  if (correction && draftBaseline.current === JSON.stringify(scenes)) blockers.push("Edit the affected scene.");
   const estimate = Math.round(count / 2.5);
 
   useEffect(() => {
@@ -144,7 +161,7 @@ export default function Page() {
 
   async function render(event) {
     event.preventDefault();
-    if (!approved) return;
+    if (busy || blockers.length) return;
     setError("");
     setBusy("render");
     try {
@@ -241,7 +258,7 @@ export default function Page() {
           </div>
         </form>}
         {step === 1 && <form className="card" onSubmit={render}>
-          {script.mode === "worksheet" && <div className="banner">Draft worksheet · Add the reason and common mistake for each step. The worksheet pulled the actions from your SOP.</div>}
+          {script.mode === "worksheet" && <div className="banner">Draft worksheet · Fill in why each step matters and the common mistake to avoid. Edit the narration to reach 300–435 words, then review and approve the script.</div>}
           <section className="form-section">
             <h2><NotebookPen size={19}/> {script.title}</h2>
             <p>{count} narration words · about {Math.floor(estimate / 60)}:{String(estimate % 60).padStart(2, "0")} at 150 words per minute. Aim for 300–435 words.</p>
@@ -250,8 +267,8 @@ export default function Page() {
           </section>
           <fieldset disabled={Boolean(busy)}>
             {script.scenes.map((scene, index) => <section className="form-section scene" key={index}>
-              <label className="field">Step {index + 1} title <input required maxLength={100} value={scene.title} onChange={event => edit(index, "title", event.target.value)}/></label>
-              {fields.map((field, position) => <label className="field" key={field}>{fieldLabels[position]}<textarea required maxLength={3000} value={scene[field]} onChange={event => edit(index, field, event.target.value)}/></label>)}
+              <label className="field">Step {index + 1} title <input id={fieldId(index, "title")} required maxLength={100} value={scene.title} onChange={event => edit(index, "title", event.target.value)}/></label>
+              {fields.map(field => <label className="field" key={field}>{fieldLabels[field]}<textarea id={fieldId(index, field)} required maxLength={3000} value={scene[field]} onChange={event => edit(index, field, event.target.value)}/></label>)}
               <label className="field">Equipment photo<select value={scene.photo} onChange={event => edit(index, "photo", event.target.value)}>
                 <option value="">Simple step diagram (when a photo cannot show the step)</option>
                 {photos.map(file => <option key={file.name}>{file.name}</option>)}
@@ -264,9 +281,21 @@ export default function Page() {
           </section>
           {error && <p className="error" role="alert">{error}</p>}
           {busy === "render" && <p className="banner" role="status">Creating the voiceover, checking subtitle timing and assembling the MP4. Keep this page open.</p>}
+          <div aria-live="polite">
+            {blockers.length > 0 && <section className="banner">
+              <strong>Before you can render</strong>
+              <ul id="approval-blockers">{blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul>
+              {missing.length > 0 && <button type="button" className="link-button" disabled={Boolean(busy)}
+                onClick={() => {
+                  const field = document.getElementById(missing[0].id);
+                  field?.focus({preventScroll: true});
+                  field?.scrollIntoView({block: "center"});
+                }}>Go to first missing field</button>}
+            </section>}
+          </div>
           <div className="actions">
             <button type="button" className="link-button" disabled={Boolean(busy)} onClick={() => {setStep(correction ? 2 : 0); setError(""); window.scrollTo(0, 0);}}><ChevronLeft size={17}/> Back</button>
-            <button className="primary" disabled={Boolean(busy) || !approved || !complete || count < 300 || count > 435 || (correction && (!note.trim() || draftBaseline.current === JSON.stringify(script.scenes)))}>{busy === "render" ? <><LoaderCircle className="spin" size={17}/> Rendering…</> : <><Play size={16}/> {correction ? "Approve and re-render" : "Approve and render"}</>}</button>
+            <button className="primary" disabled={Boolean(busy) || blockers.length > 0} aria-describedby={blockers.length ? "approval-blockers" : undefined}>{busy === "render" ? <><LoaderCircle className="spin" size={17}/> Rendering…</> : <><Play size={16}/> {correction ? "Approve and re-render" : "Approve and render"}</>}</button>
           </div>
         </form>}
         {step === 2 && <div className="card">

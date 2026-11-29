@@ -1,4 +1,4 @@
-import { draft } from "../../../lib/draft.js";
+import { draft, InvalidDraftError } from "../../../lib/draft.js";
 
 export const maxDuration = 60;
 
@@ -14,6 +14,10 @@ export async function POST(request) {
     if (!result.scenes.length) return Response.json({error: "Add the written procedure steps."}, {status: 400});
     return Response.json(result);
   } catch (error) {
+    if (error instanceof InvalidDraftError) {
+      console.warn("Draft failed validation after retry", {reason: error.message});
+      return Response.json({error: "The model could not produce a complete 300–435-word draft. Try drafting again."}, {status: 502});
+    }
     console.error("Script drafting failed", {
       type: error instanceof SyntaxError ? "invalid JSON" :
         error?.name === "TimeoutError" ? "provider timeout" :

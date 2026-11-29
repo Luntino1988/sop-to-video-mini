@@ -2,7 +2,7 @@ import {mkdtemp, mkdir, rm, writeFile, stat} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
-import {fields, words} from "../../../lib/draft.js";
+import {fields, narrationWords, minNarrationWords, maxNarrationWords} from "../../../lib/draft.js";
 import {renderVideo} from "../../../lib/video.js";
 
 export const runtime = "nodejs";
@@ -22,8 +22,8 @@ export async function POST(request) {
         typeof scene.photo === "string")) {
       return Response.json({error: "Approve a complete script before rendering."}, {status: 400});
     }
-    const count = script.scenes.reduce((total, scene) => total + fields.reduce((sum, field) => sum + words(scene[field]), 0), 0);
-    if (count < 300 || count > 435) return Response.json({error: "Use 300–435 narration words for a 2–3 minute video."}, {status: 400});
+    const count = narrationWords(script.scenes);
+    if (count < minNarrationWords || count > maxNarrationWords) return Response.json({error: "Use 300–435 narration words for a 2–3 minute video."}, {status: 400});
     const state = join(tmpdir(), "sop-mini-corrections");
     await mkdir(state, {recursive: true, mode: 0o700});
     if (previous) {
