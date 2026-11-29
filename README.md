@@ -22,7 +22,7 @@ Copy `.env.example` to `.env.local` to configure an existing provider.
 
 For Gemini, set `SOP_LLM_ENDPOINT=https://generativelanguage.googleapis.com/v1beta/models`,
 `SOP_LLM_MODEL=gemini-3.8-flash`, and store the API key in `SOP_LLM_API_KEY` (or `GEMINI_API_KEY` as a fallback). The endpoint may also be the API version root, have a trailing slash, or include a model and `:generateContent`. `SOP_LLM_MODEL` selects the model in every case.
-The app calls Gemini's native `generateContent` API. Use a Google AI Studio project with billing disabled for free-tier-only usage. If your Node 24 environment routes outbound requests through an HTTPS proxy, launch with `NODE_USE_ENV_PROXY=1 npm run dev` or `NODE_USE_ENV_PROXY=1 npm start`.
+The app calls Gemini's native `generateContent` API. When Gemini 3.8 Flash times out or returns HTTP 502, 503 or 504, it retries once with Gemini 3.5 Flash-Lite. Each attempt has a 25-second budget. Use a Google AI Studio project with billing disabled for free-tier-only usage. If your Node 24 environment routes outbound requests through an HTTPS proxy, launch with `NODE_USE_ENV_PROXY=1 npm run dev` or `NODE_USE_ENV_PROXY=1 npm start`.
 
 Keep `ELEVENLABS_API_KEY` in the server environment or the Git-ignored `.env.local` file. Use a key with text-to-speech permission. On Node 24 behind an HTTPS proxy, the same `NODE_USE_ENV_PROXY=1` launch setting applies to ElevenLabs. With the app running, `GET /api/voice` reports the selected voiceover path. To test synthesis, approve a sample script, render it, and play the downloaded video's narration.
 
