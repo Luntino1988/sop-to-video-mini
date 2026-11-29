@@ -1,4 +1,7 @@
 import { draft } from "../../../lib/draft.js";
+
+export const maxDuration = 60;
+
 export async function POST(request) {
   try {
     const {sop, outcome, photos = []} = await request.json();
@@ -10,7 +13,13 @@ export async function POST(request) {
     const result = await draft({sop, outcome, photos});
     if (!result.scenes.length) return Response.json({error: "Add the written procedure steps."}, {status: 400});
     return Response.json(result);
-  } catch {
+  } catch (error) {
+    console.error("Script drafting failed", {
+      type: error instanceof SyntaxError ? "invalid JSON" :
+        error?.name === "TimeoutError" ? "provider timeout" :
+        error instanceof TypeError ? "network or invalid configuration" :
+        error?.message === "Missing Gemini API key." ? "missing Gemini API key" : "draft failed"
+    });
     return Response.json({error: "Could not draft the script. Check the script model configuration and try again."}, {status: 502});
   }
 }

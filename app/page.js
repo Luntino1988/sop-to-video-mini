@@ -15,6 +15,11 @@ const steps = [
 ];
 const fieldLabels = ["Show the step", "Explain why it matters", "Show the common mistake"];
 
+const imageTypes = ["image/jpeg", "image/png", "image/webp"];
+const heicTypes = ["image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence"];
+const isHeic = file => heicTypes.includes(file.type) ||
+  (!imageTypes.includes(file.type) && /\.hei[cf]$/i.test(file.name));
+
 function PhotoPreview({file}) {
   const [url, setUrl] = useState("");
   useEffect(() => {
@@ -72,20 +77,47 @@ export default function Page() {
     finally { setBusy(""); }
   }
 
-  function addPhotos(files) {
+  async function addPhotos(files) {
+    if (busy) return;
     setError("");
     const incoming = [...files];
-    if (incoming.some(file => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 3_000_000)) {
-      setError("Choose JPG, PNG or WebP photos under 3 MB each.");
+    if (incoming.length === 0) return;
+    const jpegName = file => isHeic(file) ? file.name + ".jpg" : file.name;
+    if (incoming.some(file => file.size > 3_000_000 || (!imageTypes.includes(file.type) && !isHeic(file)))) {
+      setError("Choose JPG, PNG, WebP or HEIC (including HEIF) photos under 3 MB each.");
       return;
     }
-    const next = [...new Map([...photos, ...incoming].map(file => [file.name, file])).values()];
-    if (next.length > 8) { setError("Add up to eight equipment photos."); return; }
-    setPhotos(next);
+    if (new Set([...photos.map(file => file.name), ...incoming.map(jpegName)]).size > 8) {
+      setError("Add up to eight equipment photos.");
+      return;
+    }
+    setBusy("photos");
+    try {
+      const converted = [];
+      for (const file of incoming) {
+        if (!isHeic(file)) {
+          converted.push(file);
+          continue;
+        }
+        const {heicTo} = await import("heic-to");
+        const jpeg = await heicTo({blob: file, type: "image/jpeg", quality: 0.8});
+        if (jpeg.size > 3_000_000) {
+          setError("The converted photo exceeds 3 MB. Choose a smaller JPG, PNG, WebP or HEIC photo.");
+          return;
+        }
+        converted.push(new File([jpeg], jpegName(file), {type: "image/jpeg"}));
+      }
+      setPhotos([...new Map([...photos, ...converted].map(file => [file.name, file])).values()]);
+    } catch {
+      setError("Could not convert the HEIC photo. Choose a valid JPG, PNG, WebP or HEIC (including HEIF) photo.");
+    } finally {
+      setBusy("");
+    }
   }
 
   async function createDraft(event) {
     event.preventDefault();
+    if (busy) return;
     setError("");
     setBusy("draft");
     try {
@@ -191,11 +223,11 @@ export default function Page() {
           <section className="form-section">
             <h2><ImagePlus size={19}/> Equipment photos <span className="optional">Optional</span></h2>
             <p>Upload real photos of the equipment staff need to recognise.</p>
-            <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={event => {addPhotos(event.target.files); event.target.value = "";}}/>
-            <button className="drop" type="button" onClick={() => photoInput.current.click()} onDragOver={event => event.preventDefault()} onDrop={event => {event.preventDefault(); addPhotos(event.dataTransfer.files);}}>
-              <span className="upload-icon"><Upload size={19}/></span><strong>Click to upload <span>or drag and drop</span></strong><small>JPG, PNG or WebP · up to 8 photos</small>
+            <input ref={photoInput} type="file" accept={[...imageTypes, ...heicTypes, ".heic", ".heif"].join(",")} multiple hidden disabled={Boolean(busy)} onChange={event => {addPhotos(event.target.files); event.target.value = "";}}/>
+            <button className="drop" type="button" disabled={Boolean(busy)} onClick={() => photoInput.current.click()} onDragOver={event => event.preventDefault()} onDrop={event => {event.preventDefault(); addPhotos(event.dataTransfer.files);}}>
+              <span className="upload-icon"><Upload size={19}/></span><strong>{busy === "photos" ? "Preparing photos…" : <>Click to upload <span>or drag and drop</span></>}</strong><small>JPG, PNG, WebP, HEIC or HEIF · up to 8 photos</small>
             </button>
-            {photos.length > 0 && <ul className="files">{photos.map(file => <li key={file.name}><span>{file.name}</span><button type="button" aria-label={"Remove " + file.name} onClick={() => setPhotos(photos.filter(photo => photo !== file))}><X size={15}/></button></li>)}</ul>}
+            {photos.length > 0 && <ul className="files">{photos.map(file => <li key={file.name}><span>{file.name}</span><button type="button" disabled={Boolean(busy)} aria-label={"Remove " + file.name} onClick={() => setPhotos(photos.filter(photo => photo !== file))}><X size={15}/></button></li>)}</ul>}
           </section>
           <section className="form-section objective">
             <h2><span className="target">◎</span> Learning objective <span className="required">*</span></h2>
