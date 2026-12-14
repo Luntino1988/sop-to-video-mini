@@ -1,5 +1,9 @@
 # SOP-to-Video Mini v1
 
+## Project status
+
+This is an experimental prototype released for reference and exploration. Commercial development has stopped and the project is not actively maintained. End-to-end functionality is incomplete and has not been fully validated. Do not rely on it for production or safety-critical training. No support or future updates are promised.
+
 A Next.js tool for turning an English operational checklist into a phone-friendly staff training MP4. Paste or upload the procedure, add original equipment photos, enter a learning objective, review the three narration fields for each step, and approve the script. The video player provides an MP4 download and one factual correction round. To correct an error, describe it, edit the affected scene, and approve again.
 
 ## Run locally or on a Node host
